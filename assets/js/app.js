@@ -316,9 +316,10 @@
     if (!lightboxDialog || !lightboxContent) return;
     let stageHtml = "";
     if (item.type === "video" && safeUrl(item.videoUrl)) {
-      stageHtml = `<video src="${esc(item.videoUrl)}" controls playsinline preload="metadata"></video>`;
+      const posterAttr = item.image ? ` poster="${esc(item.image)}"` : "";
+      stageHtml = `<video src="${esc(item.videoUrl)}"${posterAttr} controls playsinline preload="metadata"></video>`;
     } else if (item.type === "video" && safeUrl(item.embedUrl)) {
-      stageHtml = `<iframe src="${esc(item.embedUrl)}" title="${esc(item.title)}" style="width:100%;aspect-ratio:16/9;border:0;display:block;" allowfullscreen></iframe>`;
+      stageHtml = `<iframe src="${esc(item.embedUrl)}" title="${esc(item.title)}" style="width:100%;aspect-ratio:16/9;border:0;display:block;" scrolling="no" frameborder="0" allowfullscreen></iframe>`;
     } else if (item.image) {
       stageHtml = `<img src="${esc(item.image)}" alt="${esc(item.title)}" />`;
     } else {
@@ -337,6 +338,11 @@
       ${
         item.relatedArticleId
           ? `<p style="margin-top:12px;"><a class="shelf-link" href="read.html?id=${encodeURIComponent(item.relatedArticleId)}">阅读关联随笔 →</a></p>`
+          : ""
+      }
+      ${
+        safeUrl(item.externalUrl)
+          ? `<p style="margin-top:10px;"><a class="shelf-link" href="${esc(item.externalUrl)}" target="_blank" rel="noopener noreferrer">在原站打开视频 ↗</a></p>`
           : ""
       }
     `;

@@ -254,6 +254,8 @@ window.FROSTMOSS_DATA = {
       "location": "北京 · 三峰",
       "title": "三峰越野与山脊随拍记录",
       "caption": "2026.10.04 三峰拉练视频记录，风和山脊的轮廓都留在那天。",
+      "image": "assets/media/sanfeng-20261004-poster.jpg",
+      "videoUrl": "assets/media/sanfeng-20261004.mp4",
       "tone": "tone-ridge",
       "posterText": "SANFENG · 10.04",
       "posterSub": "TRAIL RUNNING VIDEO ARCHIVE"

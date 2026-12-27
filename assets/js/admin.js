@@ -307,10 +307,37 @@
 
   function extractVideoSrc(input) {
     const raw = String(input || "").trim();
+    if (!raw) return null;
+
+    // 1. Bilibili URL or BV code (also works when pasted with share title text)
+    const bvMatch = raw.match(/\b(BV[0-9A-Za-z]{10,})\b/);
     const iframeMatch = raw.match(/src=["']([^"']+)["']/i);
-    let url = iframeMatch ? iframeMatch[1].trim() : raw;
+    if (iframeMatch) {
+      let url = iframeMatch[1].trim();
+      if (url.startsWith("//")) url = `https:${url}`;
+      const isDirect = /\.(mp4|webm|ogg)(\?|$)/i.test(url);
+      return {
+        url,
+        externalUrl: bvMatch ? `https://www.bilibili.com/video/${bvMatch[1]}` : "",
+        isDirect,
+      };
+    }
+
+    if (bvMatch) {
+      const bvid = bvMatch[1];
+      return {
+        url: `https://player.bilibili.com/player.html?bvid=${bvid}&page=1&high_quality=1&danmaku=0&autoplay=0`,
+        externalUrl: `https://www.bilibili.com/video/${bvid}`,
+        isDirect: false,
+      };
+    }
+
+    // 2. Direct URL (mp4/webm/ogg or generic embed URL)
+    let url = raw;
     if (url.startsWith("//")) url = `https:${url}`;
-    return url;
+    if (!/^https?:\/\//i.test(url)) return null;
+    const isDirect = /\.(mp4|webm|ogg)(\?|$)/i.test(url);
+    return { url, externalUrl: "", isDirect };
   }
 
   // ==================== Dialog Helpers ====================
@@ -662,11 +689,10 @@
           }
         } else {
           const rawUrl = document.getElementById("media-video-url")?.value || "";
-          const extracted = extractVideoSrc(rawUrl);
-          if (!extracted || !/^https?:\/\//i.test(extracted)) {
-            throw new Error("请粘贴有效的 B 站嵌入代码（iframe）或视频直链（https://...）。");
+          const parsed = extractVideoSrc(rawUrl);
+          if (!parsed || !/^https?:\/\//i.test(parsed.url)) {
+            throw new Error("请粘贴有效的 B 站视频链接、BV 号、嵌入代码（iframe）或视频直链（.mp4）。");
           }
-          const isDirectMp4 = /\.(mp4|webm|ogg)(\?|$)/i.test(extracted);
           entry = {
             id: slugId("life"),
             type: "video",
@@ -678,8 +704,9 @@
             posterText: title.slice(0, 14),
             posterSub: `${location} · ${date}`,
           };
-          if (isDirectMp4) entry.videoUrl = extracted;
-          else entry.embedUrl = extracted;
+          if (parsed.isDirect) entry.videoUrl = parsed.url;
+          else entry.embedUrl = parsed.url;
+          if (parsed.externalUrl) entry.externalUrl = parsed.externalUrl;
         }
 
         app.getData().lifeLogs.unshift(entry);
