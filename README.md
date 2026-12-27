@@ -99,6 +99,19 @@ python scripts/sync_media.py --douban path/to/douban-export.csv
 - **整个站点推荐上限**：GitHub Pages 官方建议站点发布大小不超过 **1 GB**（软限制，且每月带宽上限约 100 GB）。
 - **结论**：放文字、代码、几十上百张压缩照片、以及导入几百条 Bangumi/豆瓣书影音记录（走外链封面图）**绰绰有余，几乎不占容量**；但高清长视频一定要走 B 站 / Cloudflare R2 / 图床外链。
 
+## 同步佳明中国训练数据（「我的训练」板块）
+
+站点支持 **3 种更新方式**（均不包含 GPS 坐标与账号密码）：
+
+1. **最稳 · 本地一键双击更新（推荐）**  
+   直接双击 `scripts/update_training.bat`：自动调用你本机已登录的 GarminDB（`garmindb_cli.py`）从佳明中国拉取最新活动 → 重新生成 `data/training-data.js` → 自动 `git push` 到 GitHub Pages。无需把佳明密码存到云端。
+2. **网页端一键云端同步（GitHub Actions）**  
+   - 在 GitHub 仓库 **Settings → Secrets and variables → Actions** 中添加两个 Repository Secrets：`GARMIN_EMAIL`、`GARMIN_PASSWORD`。
+   - 为你的浏览器 Token 勾选 `Actions: Read and write`（除了 `Contents: Read and write`）。
+   - 之后在网页「我的训练」右上角点 **`同步 / Update` → `立即同步（Update）`**，或等待每晚 23:00（北京时间）自动运行即可。
+3. **手动导入 Garmin CSV / JSON**  
+   在网页「同步 / Update」弹窗切换到 **`导入导出文件`**，导入从佳明中国网页端导出的活动文件，再点 **`推送到 GitHub`**。
+
 ## 网页端一键上传与删除（不用手动去 GitHub 改文件）
 
 首页左侧栏底部有 **「内容管理」** 按钮：

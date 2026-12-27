@@ -884,5 +884,46 @@
     enterAdminMode,
     exitAdminMode,
     isGhConnected: () => isGhReady(loadGhConfig()),
+    getGhConfig: () => loadGhConfig(),
+    openSettings: () => {
+      fillSettingsForm(loadGhConfig());
+      openDialog(settingsDialog);
+    },
+    putTextFile: async (repoPath, text, commitMsg) => {
+      const cfg = loadGhConfig();
+      if (!isGhReady(cfg)) {
+        openDialog(settingsDialog);
+        throw new Error("请先在「内容管理 → GitHub 设置」连接仓库。");
+      }
+      return ghPutFile(cfg, repoPath, text, commitMsg, false);
+    },
+    dispatchWorkflow: async (workflowFile) => {
+      const cfg = loadGhConfig();
+      if (!isGhReady(cfg)) {
+        openDialog(settingsDialog);
+        throw new Error("请先在「内容管理 → GitHub 设置」连接仓库（Token 需含 Actions: Read and write）。");
+      }
+      const url = `https://api.github.com/repos/${encodeURIComponent(cfg.owner)}/${encodeURIComponent(cfg.repo)}/actions/workflows/${encodeURIComponent(workflowFile)}/dispatches`;
+      const resp = await fetch(url, {
+        method: "POST",
+        headers: ghHeaders(cfg, true),
+        body: JSON.stringify({ ref: cfg.branch || "main" }),
+      });
+      if (!resp.ok) {
+        const errText = await resp.text().catch(() => "");
+        throw new Error(`触发云端同步失败 (HTTP ${resp.status})，请确认 Token 已勾选 Actions: Read and write。${errText.slice(0, 120)}`);
+      }
+      return true;
+    },
+    getLatestWorkflowRun: async (workflowFile) => {
+      const cfg = loadGhConfig();
+      if (!isGhReady(cfg)) return null;
+      const url = `https://api.github.com/repos/${encodeURIComponent(cfg.owner)}/${encodeURIComponent(cfg.repo)}/actions/workflows/${encodeURIComponent(workflowFile)}/runs?per_page=1`;
+      const resp = await fetch(url, { headers: ghHeaders(cfg, false) });
+      if (!resp.ok) return null;
+      const json = await resp.json();
+      return (json.workflow_runs && json.workflow_runs[0]) || null;
+    },
+    showToast,
   };
 })();

@@ -139,16 +139,18 @@
   // ==================== View Switcher (Left Sidebar) ====================
   const viewBtns = document.querySelectorAll("[data-view]");
   const secArchive = document.getElementById("archive");
+  const secTraining = document.getElementById("training");
   const secLife = document.getElementById("life");
   const secShelf = document.getElementById("shelf");
 
   function setView(view) {
-    const valid = ["all", "archive", "life", "shelf"];
+    const valid = ["all", "archive", "training", "life", "shelf"];
     const next = valid.includes(view) ? view : "all";
     viewBtns.forEach((btn) => {
       btn.setAttribute("aria-current", String(btn.dataset.view === next));
     });
     if (secArchive) secArchive.classList.toggle("is-hidden", next !== "all" && next !== "archive");
+    if (secTraining) secTraining.classList.toggle("is-hidden", next !== "all" && next !== "training");
     if (secLife) secLife.classList.toggle("is-hidden", next !== "all" && next !== "life");
     if (secShelf) secShelf.classList.toggle("is-hidden", next !== "all" && next !== "shelf");
     setDrawer(false);
@@ -166,6 +168,7 @@
   const categoryLabels = data.categoryLabels || {};
 
   const countArchiveEl = document.getElementById("count-archive");
+  const countTrainingEl = document.getElementById("count-training");
   const countLifeEl = document.getElementById("count-life");
   const countShelfEl = document.getElementById("count-shelf");
   let currentArchiveFilter = "all";
@@ -178,6 +181,9 @@
 
   function refreshCounts() {
     if (countArchiveEl) countArchiveEl.textContent = String(getJournalArticles().length);
+    if (countTrainingEl && window.FROSTMOSS_TRAINING && Array.isArray(window.FROSTMOSS_TRAINING.activities)) {
+      countTrainingEl.textContent = String(window.FROSTMOSS_TRAINING.activities.length);
+    }
     if (countLifeEl) countLifeEl.textContent = String((data.lifeLogs || []).length);
     if (countShelfEl) countShelfEl.textContent = String(activeShelfState.items.length);
   }
@@ -853,12 +859,13 @@
     });
   });
 
-  // Expose state hooks for assets/js/admin.js
+  // Expose state hooks for assets/js/admin.js & training.js
   window.FROSTMOSS_APP = {
     getData: () => data,
     getJournalArticles,
     getActiveShelf: () => activeShelfState,
     setActiveShelf: (items, label) => saveImportedShelf(items, label),
+    refreshCounts,
     rerenderAll: () => {
       renderArchive(currentArchiveFilter);
       renderLifeLogs(currentLifeFilter);

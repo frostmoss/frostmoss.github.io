@@ -1,0 +1,61 @@
+name: Sync Garmin CN Training Data
+
+on:
+  workflow_dispatch:
+  schedule:
+    # Daily at 23:00 Beijing Time (15:00 UTC)
+    - cron: "0 15 * * *"
+
+permissions:
+  contents: write
+
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check Garmin credentials
+        id: check
+        env:
+          GARMIN_EMAIL: ${{ secrets.GARMIN_EMAIL }}
+          GARMIN_PASSWORD: ${{ secrets.GARMIN_PASSWORD }}
+        run: |
+          if [ -n "$GARMIN_EMAIL" ] && [ -n "$GARMIN_PASSWORD" ]; then
+            echo "configured=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "configured=false" >> "$GITHUB_OUTPUT"
+            echo "GARMIN_EMAIL / GARMIN_PASSWORD secrets not configured yet; skipping cloud sync."
+          fi
+
+      - name: Checkout repository
+        if: steps.check.outputs.configured == 'true'
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        if: steps.check.outputs.configured == 'true'
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install garminconnect
+        if: steps.check.outputs.configured == 'true'
+        run: pip install garminconnect
+
+      - name: Sync activities from Garmin Connect CN
+        if: steps.check.outputs.configured == 'true'
+        env:
+          GARMIN_EMAIL: ${{ secrets.GARMIN_EMAIL }}
+          GARMIN_PASSWORD: ${{ secrets.GARMIN_PASSWORD }}
+        run: python scripts/sync_garmin.py --garmin-cn --limit 40
+
+      - name: Commit and push updated training data
+        if: steps.check.outputs.configured == 'true'
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          git add data/training-data.js
+          if git diff --cached --quiet; then
+            echo "No new training data."
+          else
+            git commit -m "chore: sync Garmin CN training data [skip ci]"
+            git push
+          fi
