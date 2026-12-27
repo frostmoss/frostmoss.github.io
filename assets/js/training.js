@@ -59,7 +59,7 @@
       <div class="training-stat">
         <div class="training-stat-label">累计跑量</div>
         <div class="training-stat-value">${esc(s.totalRunKm ?? 0)} <small style="font-size:13px;font-weight:400;">km</small></div>
-        <div class="training-stat-sub">共 ${esc(s.totalRuns ?? 0)} 次跑步 · 总活动 ${esc(s.totalActivities ?? 0)} 条</div>
+        <div class="training-stat-sub">近期同步 ${esc(s.totalRuns ?? 0)} 次跑步（${esc(s.syncedRunKm ?? s.totalRunKm ?? 0)} km）</div>
       </div>
       <div class="training-stat">
         <div class="training-stat-label">近 30 天</div>
@@ -219,7 +219,9 @@
       .slice()
       .sort((a, b) => (b.datetime || b.date || "").localeCompare(a.datetime || a.date || ""));
     const runs = sorted.filter((a) => a.sport === "running");
-    const totalRunKm = Math.round(runs.reduce((sum, a) => sum + (Number(a.distanceKm) || 0), 0) * 10) / 10;
+    const syncedRunKm = Math.round(runs.reduce((sum, a) => sum + (Number(a.distanceKm) || 0), 0) * 10) / 10;
+    const baseRunKm = Number.isFinite(Number(training.baseRunKm)) ? Number(training.baseRunKm) : 2144.0;
+    const totalRunKm = Math.round((baseRunKm + syncedRunKm) * 10) / 10;
     const latestDate = sorted[0] ? sorted[0].date : "";
 
     const anchor = latestDate ? new Date(`${latestDate}T00:00:00`) : new Date();
@@ -286,9 +288,11 @@
       source: "Garmin Connect CN",
       updatedAt,
       latestDate,
+      baseRunKm: Math.round(baseRunKm * 10) / 10,
       summary: {
         totalActivities: sorted.length,
         totalRuns: runs.length,
+        syncedRunKm,
         totalRunKm,
         last30dKm,
         last30dRuns: recentRuns.length,

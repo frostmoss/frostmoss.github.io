@@ -21,6 +21,8 @@ GARMINDB_CLI = Path(
     r"C:\Users\Lenovo\AppData\Roaming\Python\Python313\Scripts\garmindb_cli.py"
 )
 
+DEFAULT_BASE_RUN_KM = 2144.0
+
 DEFAULT_PBS = [
     {"label": "1K", "value": "3:22", "date": "2026-10-19"},
     {"label": "5K", "value": "19:04", "date": "2026-10-15"},
@@ -233,9 +235,10 @@ def merge_activities(existing: list[dict], incoming: list[dict]) -> list[dict]:
     )
 
 
-def build_payload(activities: list[dict], pbs: list[dict]) -> dict:
+def build_payload(activities: list[dict], pbs: list[dict], base_run_km: float = DEFAULT_BASE_RUN_KM) -> dict:
     runs = [a for a in activities if a.get("sport") == "running"]
-    total_run_km = round(sum(float(a.get("distanceKm") or 0) for a in runs), 1)
+    synced_run_km = round(sum(float(a.get("distanceKm") or 0) for a in runs), 1)
+    total_run_km = round(float(base_run_km) + synced_run_km, 1)
     latest_date = activities[0]["date"] if activities else ""
 
     anchor = dt.date.fromisoformat(latest_date) if latest_date else dt.date.today()
@@ -301,9 +304,11 @@ def build_payload(activities: list[dict], pbs: list[dict]) -> dict:
         "source": "Garmin Connect CN",
         "updatedAt": dt.datetime.now().strftime("%Y-%m-%d %H:%M"),
         "latestDate": latest_date,
+        "baseRunKm": round(float(base_run_km), 1),
         "summary": {
             "totalActivities": len(activities),
             "totalRuns": len(runs),
+            "syncedRunKm": synced_run_km,
             "totalRunKm": total_run_km,
             "last30dKm": last30_km,
             "last30dRuns": len(recent_runs),
@@ -374,6 +379,7 @@ def main() -> None:
     out_path = Path(args.output)
     existing_data = load_existing_data(out_path)
     pbs = existing_data.get("pbs") or DEFAULT_PBS
+    base_run_km = float(existing_data.get("baseRunKm", DEFAULT_BASE_RUN_KM))
 
     if args.garmin_cn:
         incoming = fetch_from_garmin_cn(max(1, min(100, args.limit)))
@@ -384,7 +390,7 @@ def main() -> None:
         incoming = read_from_garmindb(Path(args.from_db))
         merged = merge_activities(existing_data.get("activities") or [], incoming)
 
-    payload = build_payload(merged, pbs)
+    payload = build_payload(merged, pbs, base_run_km=base_run_km)
     out_path.parent.mkdir(parents=True, exist_ok=True)
     content = f"window.FROSTMOSS_TRAINING = {json.dumps(payload, ensure_ascii=False, indent=2)};\n"
     out_path.write_text(content, encoding="utf-8")

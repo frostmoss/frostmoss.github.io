@@ -1,11 +1,13 @@
 window.FROSTMOSS_TRAINING = {
   "source": "Garmin Connect CN",
-  "updatedAt": "2026-12-27 11:35",
+  "updatedAt": "2026-12-27 11:43",
   "latestDate": "2026-12-26",
+  "baseRunKm": 2144.0,
   "summary": {
     "totalActivities": 119,
     "totalRuns": 82,
-    "totalRunKm": 582.4,
+    "syncedRunKm": 582.4,
+    "totalRunKm": 2726.4,
     "last30dKm": 170.8,
     "last30dRuns": 20,
     "last30dAvgHr": 157
