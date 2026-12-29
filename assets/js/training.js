@@ -1,5 +1,8 @@
 (function () {
   const TRAINING_CACHE_KEY = "frostmoss_training_cache_v1";
+  const DEFAULT_MONTHLY_OVERRIDES = {
+    "2026-09": 168.3,
+  };
   const SPORT_LABELS = {
     running: "跑步",
     cycling: "骑行",
@@ -80,10 +83,45 @@
     `;
   }
 
+  function buildRollingMonths(monthlyList, latestDate, monthlyOverrides, count = 4, nowDate = new Date()) {
+    const overrides = Object.assign({}, DEFAULT_MONTHLY_OVERRIDES, monthlyOverrides || {});
+    const byMonth = {};
+    for (const m of monthlyList || []) {
+      if (m && m.month) byMonth[m.month] = m;
+    }
+    const todayYm = `${nowDate.getFullYear()}-${String(nowDate.getMonth() + 1).padStart(2, "0")}`;
+    const latestCandidates = [todayYm];
+    if (latestDate && latestDate.length >= 7) latestCandidates.push(latestDate.slice(0, 7));
+    const dataMonths = Object.keys(byMonth).sort();
+    if (dataMonths.length) latestCandidates.push(dataMonths[dataMonths.length - 1]);
+    const anchorYm = latestCandidates.filter(Boolean).sort().pop();
+    const [year, month] = anchorYm.split("-").map(Number);
+
+    const result = [];
+    for (let i = count - 1; i >= 0; i--) {
+      const d = new Date(year, month - 1 - i, 1);
+      const ym = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`;
+      const existing = byMonth[ym];
+      const km = overrides[ym] !== undefined ? Number(overrides[ym]) : existing ? Number(existing.km) || 0 : 0;
+      result.push({
+        month: ym,
+        km: Math.round(km * 10) / 10,
+        runs: existing ? existing.runs || 0 : 0,
+        avgHr: existing ? (existing.avgHr ?? null) : null,
+      });
+    }
+    return result;
+  }
+
   function renderCharts() {
     if (!chartsEl) return;
     const weekly = (training.weekly || []).slice(-8);
-    const monthly = (training.monthly || []).slice(-6);
+    const monthly = buildRollingMonths(
+      training.monthly || [],
+      training.latestDate,
+      training.monthlyOverrides,
+      4
+    );
     const maxWeek = Math.max(10, ...weekly.map((w) => Number(w.km) || 0));
     const maxMonth = Math.max(10, ...monthly.map((m) => Number(m.km) || 0));
 
@@ -105,13 +143,16 @@
         </div>
       </div>
       <div class="chart-card">
-        <h3 class="chart-title">月度跑量 <span>km / month</span></h3>
+        <h3 class="chart-title">近 4 月跑量 <span>km / month</span></h3>
         <div class="hbar-list">
           ${monthly
             .map((m) => {
               const pct = Math.max(3, Math.round(((Number(m.km) || 0) / maxMonth) * 100));
+              const tip = m.runs
+                ? `${m.month}：${m.runs} 次${m.avgHr ? `，均心率 ${m.avgHr}` : ""}`
+                : `${m.month}：${m.km} km`;
               return `
-              <div class="hbar-row" title="${esc(m.month)}：${esc(m.runs)} 次${m.avgHr ? `，均心率 ${esc(m.avgHr)}` : ""}">
+              <div class="hbar-row" title="${esc(tip)}">
                 <span class="hbar-lbl">${esc(m.month)}</span>
                 <div class="hbar-track"><div class="hbar-fill" style="width:${pct}%"></div></div>
                 <span class="hbar-val">${esc(m.km)} km</span>
@@ -255,14 +296,18 @@
       weeklyMap[wkKey].runs += 1;
     }
 
-    const monthly = Object.keys(monthlyMap)
-      .sort()
-      .map((ym) => ({
+    const monthlyOverrides = Object.assign({}, DEFAULT_MONTHLY_OVERRIDES, training.monthlyOverrides || {});
+    const allMonthKeys = Array.from(new Set([...Object.keys(monthlyMap), ...Object.keys(monthlyOverrides)])).sort();
+    const monthly = allMonthKeys.map((ym) => {
+      const entry = monthlyMap[ym] || { km: 0, runs: 0, hrSum: 0, hrN: 0 };
+      const km = monthlyOverrides[ym] !== undefined ? Number(monthlyOverrides[ym]) : entry.km;
+      return {
         month: ym,
-        km: Math.round(monthlyMap[ym].km * 10) / 10,
-        runs: monthlyMap[ym].runs,
-        avgHr: monthlyMap[ym].hrN ? Math.round(monthlyMap[ym].hrSum / monthlyMap[ym].hrN) : null,
-      }));
+        km: Math.round(km * 10) / 10,
+        runs: entry.runs,
+        avgHr: entry.hrN ? Math.round(entry.hrSum / entry.hrN) : null,
+      };
+    });
 
     const dayOffset = (anchor.getDay() + 6) % 7;
     const thisMon = new Date(anchor.getTime() - dayOffset * 86400 * 1000);
@@ -289,6 +334,7 @@
       updatedAt,
       latestDate,
       baseRunKm: Math.round(baseRunKm * 10) / 10,
+      monthlyOverrides,
       summary: {
         totalActivities: sorted.length,
         totalRuns: runs.length,

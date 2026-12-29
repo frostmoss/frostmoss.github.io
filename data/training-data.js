@@ -1,8 +1,11 @@
 window.FROSTMOSS_TRAINING = {
   "source": "Garmin Connect CN",
-  "updatedAt": "2026-12-29 20:20",
+  "updatedAt": "2026-12-29 20:26",
   "latestDate": "2026-12-29",
   "baseRunKm": 2144.0,
+  "monthlyOverrides": {
+    "2026-09": 168.3
+  },
   "summary": {
     "totalActivities": 120,
     "totalRuns": 83,
@@ -37,7 +40,7 @@ window.FROSTMOSS_TRAINING = {
   "monthly": [
     {
       "month": "2026-09",
-      "km": 6.9,
+      "km": 168.3,
       "runs": 2,
       "avgHr": 154
     },

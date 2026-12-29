@@ -42,6 +42,10 @@ def find_garmindb_cli() -> Path | None:
 
 DEFAULT_BASE_RUN_KM = 2144.0
 
+DEFAULT_MONTHLY_OVERRIDES: dict[str, float] = {
+    "2026-09": 168.3,
+}
+
 DEFAULT_PBS = [
     {"label": "1K", "value": "3:22", "date": "2026-10-19"},
     {"label": "5K", "value": "19:04", "date": "2026-10-15"},
@@ -254,7 +258,12 @@ def merge_activities(existing: list[dict], incoming: list[dict]) -> list[dict]:
     )
 
 
-def build_payload(activities: list[dict], pbs: list[dict], base_run_km: float = DEFAULT_BASE_RUN_KM) -> dict:
+def build_payload(
+    activities: list[dict],
+    pbs: list[dict],
+    base_run_km: float = DEFAULT_BASE_RUN_KM,
+    monthly_overrides: dict[str, float] | None = None,
+) -> dict:
     runs = [a for a in activities if a.get("sport") == "running"]
     synced_run_km = round(sum(float(a.get("distanceKm") or 0) for a in runs), 1)
     total_run_km = round(float(base_run_km) + synced_run_km, 1)
@@ -291,13 +300,18 @@ def build_payload(activities: list[dict], pbs: list[dict], base_run_km: float = 
         weekly_map[wk_key]["runs"] += 1
         weekly_map[wk_key]["start"] = monday
 
+    overrides = {
+        str(k): round(float(v), 1)
+        for k, v in (monthly_overrides if monthly_overrides is not None else DEFAULT_MONTHLY_OVERRIDES).items()
+    }
     monthly = []
-    for ym in sorted(monthly_map.keys()):
-        m = monthly_map[ym]
+    for ym in sorted(set(monthly_map.keys()) | set(overrides.keys())):
+        m = monthly_map.get(ym, {"km": 0.0, "runs": 0, "hr_sum": 0.0, "hr_n": 0})
+        km = overrides[ym] if ym in overrides else round(m["km"], 1)
         monthly.append(
             {
                 "month": ym,
-                "km": round(m["km"], 1),
+                "km": km,
                 "runs": m["runs"],
                 "avgHr": int(round(m["hr_sum"] / m["hr_n"])) if m["hr_n"] else None,
             }
@@ -324,6 +338,7 @@ def build_payload(activities: list[dict], pbs: list[dict], base_run_km: float = 
         "updatedAt": dt.datetime.now().strftime("%Y-%m-%d %H:%M"),
         "latestDate": latest_date,
         "baseRunKm": round(float(base_run_km), 1),
+        "monthlyOverrides": overrides,
         "summary": {
             "totalActivities": len(activities),
             "totalRuns": len(runs),
@@ -421,6 +436,10 @@ def main() -> None:
     existing_data = load_existing_data(out_path)
     pbs = existing_data.get("pbs") or DEFAULT_PBS
     base_run_km = float(existing_data.get("baseRunKm", DEFAULT_BASE_RUN_KM))
+    monthly_overrides = dict(DEFAULT_MONTHLY_OVERRIDES)
+    if isinstance(existing_data.get("monthlyOverrides"), dict):
+        for k, v in existing_data["monthlyOverrides"].items():
+            monthly_overrides[str(k)] = round(float(v), 1)
 
     if args.garmin_cn:
         incoming = fetch_from_garmin_cn(max(1, min(100, args.limit)))
@@ -431,7 +450,7 @@ def main() -> None:
         incoming = read_from_garmindb(Path(args.from_db))
         merged = merge_activities(existing_data.get("activities") or [], incoming)
 
-    payload = build_payload(merged, pbs, base_run_km=base_run_km)
+    payload = build_payload(merged, pbs, base_run_km=base_run_km, monthly_overrides=monthly_overrides)
     if out_path.exists() and _without_updated_at(payload) == _without_updated_at(existing_data):
         print("训练数据无变化，无需更新本地文件。")
     else:
