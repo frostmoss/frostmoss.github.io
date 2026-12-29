@@ -104,7 +104,7 @@ python scripts/sync_media.py --douban path/to/douban-export.csv
 站点支持 **3 种更新方式**（均不包含 GPS 坐标与账号密码）：
 
 1. **最稳 · 本地一键双击更新（推荐）**  
-   直接双击 `scripts/update_training.bat`：自动调用你本机已登录的 GarminDB（`garmindb_cli.py`）从佳明中国拉取最新活动 → 重新生成 `data/training-data.js` → 自动 `git push` 到 GitHub Pages。无需把佳明密码存到云端。
+   直接双击 `.AAAupdate_training.bat`：自动调用你本机已登录的 GarminDB（`garmindb_cli.py`）从佳明中国拉取最新活动 → 重新生成 `data/training-data.js` → 自动 `git push` 到 GitHub Pages。无需把佳明密码存到云端。
 2. **网页端一键云端同步（GitHub Actions）**  
    - 在 GitHub 仓库 **Settings → Secrets and variables → Actions** 中添加两个 Repository Secrets：`GARMIN_EMAIL`、`GARMIN_PASSWORD`。
    - 为你的浏览器 Token 勾选 `Actions: Read and write`（除了 `Contents: Read and write`）。

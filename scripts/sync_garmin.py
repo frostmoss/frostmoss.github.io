@@ -8,18 +8,37 @@ import datetime as dt
 import json
 import os
 import re
+import shutil
 import sqlite3
 import subprocess
 import sys
+import tempfile
 from collections import defaultdict
 from pathlib import Path
 
 ROOT_DIR = Path(__file__).resolve().parent.parent
 DEFAULT_DB = Path.home() / "HealthData" / "DBs" / "garmin_activities.db"
 DEFAULT_OUT = ROOT_DIR / "data" / "training-data.js"
-GARMINDB_CLI = Path(
-    r"C:\Users\Lenovo\AppData\Roaming\Python\Python313\Scripts\garmindb_cli.py"
-)
+
+
+def find_garmindb_cli() -> Path | None:
+    py_dir = f"Python{sys.version_info.major}{sys.version_info.minor}"
+    candidates: list[Path] = [
+        Path(sys.executable).resolve().parent / "Scripts" / "garmindb_cli.py",
+    ]
+    found = shutil.which("garmindb_cli.py")
+    if found:
+        candidates.append(Path(found))
+    candidates.extend(
+        [
+            Path.home() / "AppData" / "Local" / "Programs" / "Python" / py_dir / "Scripts" / "garmindb_cli.py",
+            Path.home() / "AppData" / "Roaming" / "Python" / py_dir / "Scripts" / "garmindb_cli.py",
+        ]
+    )
+    for candidate in candidates:
+        if candidate.is_file():
+            return candidate
+    return None
 
 DEFAULT_BASE_RUN_KM = 2144.0
 
@@ -321,49 +340,71 @@ def build_payload(activities: list[dict], pbs: list[dict], base_run_km: float = 
     }
 
 
+def _without_updated_at(data: dict) -> dict:
+    return {k: v for k, v in data.items() if k != "updatedAt"}
+
+
 def pull_garmindb() -> None:
-    if not GARMINDB_CLI.exists():
-        print(f"提示：未找到 garmindb_cli.py（{GARMINDB_CLI}），跳过拉取，直接读取本地数据库。")
+    cli_path = find_garmindb_cli()
+    if cli_path is None:
+        print("提示：未找到 garmindb_cli.py，跳过拉取，直接读取本地数据库。")
         return
     cmd = [
         sys.executable,
-        str(GARMINDB_CLI),
+        str(cli_path),
         "--activities",
         "--download",
         "--import",
         "--analyze",
         "--latest",
     ]
-    print("正在从佳明中国拉取最新活动到 GarminDB……")
-    proc = subprocess.run(cmd, check=False)
+    log_dir = DEFAULT_DB.parent.parent if DEFAULT_DB.parent.parent.exists() else Path(tempfile.gettempdir())
+    print(f"正在通过 {cli_path} 从佳明中国拉取最新活动到 GarminDB……")
+    proc = subprocess.run(cmd, cwd=str(log_dir), check=False)
     if proc.returncode != 0:
         raise SystemExit(f"garmindb_cli.py 执行失败（exit {proc.returncode}）")
 
 
 def git_push_training(out_path: Path) -> None:
-    rel = out_path.resolve().relative_to(ROOT_DIR.resolve())
-    subprocess.run(["git", "-C", str(ROOT_DIR), "add", str(rel)], check=True)
-    diff = subprocess.run(
-        ["git", "-C", str(ROOT_DIR), "diff", "--cached", "--quiet"], check=False
-    )
-    if diff.returncode == 0:
-        print("训练数据无变化，无需推送。")
-        return
-    today = dt.date.today().isoformat()
-    subprocess.run(
-        [
-            "git",
-            "-C",
-            str(ROOT_DIR),
-            "commit",
-            "-m",
-            f"chore: sync Garmin CN training data ({today})",
-        ],
-        check=True,
-    )
-    subprocess.run(["git", "-C", str(ROOT_DIR), "pull", "--rebase", "origin", "main"], check=True)
-    subprocess.run(["git", "-C", str(ROOT_DIR), "push", "origin", "main"], check=True)
-    print("已推送到 GitHub Pages！")
+    rel_posix = out_path.resolve().relative_to(ROOT_DIR.resolve()).as_posix()
+    try:
+        subprocess.run(["git", "-C", str(ROOT_DIR), "add", "--", rel_posix], check=True)
+        diff = subprocess.run(
+            ["git", "-C", str(ROOT_DIR), "diff", "--cached", "--quiet", "--", rel_posix],
+            check=False,
+        )
+        if diff.returncode != 0:
+            today = dt.date.today().isoformat()
+            subprocess.run(
+                [
+                    "git",
+                    "-C",
+                    str(ROOT_DIR),
+                    "commit",
+                    "-m",
+                    f"chore: sync Garmin CN training data ({today})",
+                    "--",
+                    rel_posix,
+                ],
+                check=True,
+            )
+        else:
+            ahead = subprocess.run(
+                ["git", "-C", str(ROOT_DIR), "rev-list", "--count", "origin/main..HEAD"],
+                check=True,
+                capture_output=True,
+                text=True,
+            )
+            if int((ahead.stdout or "0").strip() or "0") == 0:
+                print("训练数据无变化，无需推送。")
+                return
+            print("检测到未推送的本地提交，准备推送……")
+
+        subprocess.run(["git", "-C", str(ROOT_DIR), "pull", "--rebase", "--autostash", "origin", "main"], check=True)
+        subprocess.run(["git", "-C", str(ROOT_DIR), "push", "origin", "main"], check=True)
+        print("已推送到 GitHub Pages！")
+    except subprocess.CalledProcessError as exc:
+        raise SystemExit(f"Git 操作失败（退出码 {exc.returncode}）：{' '.join(str(c) for c in exc.cmd)}")
 
 
 def main() -> None:
@@ -391,15 +432,18 @@ def main() -> None:
         merged = merge_activities(existing_data.get("activities") or [], incoming)
 
     payload = build_payload(merged, pbs, base_run_km=base_run_km)
-    out_path.parent.mkdir(parents=True, exist_ok=True)
-    content = f"window.FROSTMOSS_TRAINING = {json.dumps(payload, ensure_ascii=False, indent=2)};\n"
-    out_path.write_text(content, encoding="utf-8")
+    if out_path.exists() and _without_updated_at(payload) == _without_updated_at(existing_data):
+        print("训练数据无变化，无需更新本地文件。")
+    else:
+        out_path.parent.mkdir(parents=True, exist_ok=True)
+        content = f"window.FROSTMOSS_TRAINING = {json.dumps(payload, ensure_ascii=False, indent=2)};\n"
+        out_path.write_text(content, encoding="utf-8")
 
-    s = payload["summary"]
-    print(
-        f"已导出 {s['totalActivities']} 条活动（跑步 {s['totalRuns']} 次 / {s['totalRunKm']} km，"
-        f"最新日期 {payload['latestDate']}）-> {out_path}"
-    )
+        s = payload["summary"]
+        print(
+            f"已导出 {s['totalActivities']} 条活动（跑步 {s['totalRuns']} 次 / {s['totalRunKm']} km，"
+            f"最新日期 {payload['latestDate']}）-> {out_path}"
+        )
 
     if args.push:
         git_push_training(out_path)
