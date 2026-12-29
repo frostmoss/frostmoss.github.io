@@ -1,14 +1,14 @@
 window.FROSTMOSS_TRAINING = {
   "source": "Garmin Connect CN",
-  "updatedAt": "2026-12-27 11:43",
-  "latestDate": "2026-12-26",
+  "updatedAt": "2026-12-29 20:20",
+  "latestDate": "2026-12-29",
   "baseRunKm": 2144.0,
   "summary": {
-    "totalActivities": 119,
-    "totalRuns": 82,
-    "syncedRunKm": 582.4,
-    "totalRunKm": 2726.4,
-    "last30dKm": 170.8,
+    "totalActivities": 120,
+    "totalRuns": 83,
+    "syncedRunKm": 591.5,
+    "totalRunKm": 2735.5,
+    "last30dKm": 163.0,
     "last30dRuns": 20,
     "last30dAvgHr": 157
   },
@@ -55,18 +55,12 @@ window.FROSTMOSS_TRAINING = {
     },
     {
       "month": "2026-12",
-      "km": 142.3,
-      "runs": 16,
+      "km": 151.5,
+      "runs": 17,
       "avgHr": 157
     }
   ],
   "weekly": [
-    {
-      "label": "11/02",
-      "startDate": "2026-11-02",
-      "km": 51.5,
-      "runs": 7
-    },
     {
       "label": "11/09",
       "startDate": "2026-11-09",
@@ -108,9 +102,32 @@ window.FROSTMOSS_TRAINING = {
       "startDate": "2026-12-21",
       "km": 31.5,
       "runs": 4
+    },
+    {
+      "label": "12/28",
+      "startDate": "2026-12-28",
+      "km": 9.2,
+      "runs": 1
     }
   ],
   "activities": [
+    {
+      "id": "676745875",
+      "date": "2026-12-29",
+      "datetime": "2026-12-29 16:27",
+      "name": "海淀区 跑步",
+      "sport": "running",
+      "distanceKm": 9.18,
+      "durationSec": 3135,
+      "durationText": "52:15",
+      "paceText": "5:42",
+      "avgHr": 157,
+      "maxHr": 171,
+      "cadenceSpm": 172,
+      "load": 125.1,
+      "ascentM": 25,
+      "calories": 583
+    },
     {
       "id": "675851442",
       "date": "2026-12-26",
